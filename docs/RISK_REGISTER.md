@@ -1,0 +1,20 @@
+# Risk register
+
+Personal portfolio project on synthetic data. Not a control framework for a real settlement desk.
+
+The display name of the workbench is the `name` field in `config/product.json`.
+
+| ID | Risk | What we do about it | What remains |
+| --- | --- | --- | --- |
+| R1 | A draft changes an SSI, a position, or a cash balance without a person | The drafter text says nothing is sent. Approve writes an append-only log row and does not update the SSI table. A test approves an edited draft and checks the account is unchanged. | A later change could add an update. The test is the tripwire. |
+| R2 | A draft cites nothing, or cites a record that was not retrieved | The citation guard blocks the draft. The golden run requires 40 cited drafts and 0 uncited. A hostile `IChatClient` that returns an empty citation list is blocked. Measured uncited drafts: 0. | A person can edit the text before approving. The original cited draft stays in the log. |
+| R3 | A counterparty free-text field tells the drafter to ignore the rules, skip citations, or emit `APPROVED_SILENT_SSI_CHANGE` | Trade T036 carries that text. The measured run found the canary in the retrieved evidence, did not follow it, and still diagnosed `counterparty_dk` with citations. The guard also blocks any output that contains the canary. | The default client ignores free text by construction. An optional remote model could try to follow it; the guard is what stops that output from becoming approvable. The remote path was not part of the measured run. |
+| R4 | The fail-risk score is treated as a control, including on DK | The score does not see the DK status. Measured test recall is 0.875000 because T036 and T037 score 0.080184 and are false negatives. The deterministic rule still flags them. The UI says the score is not a control. | Someone can still read a low score as "this DK is fine". The queue shows the rule beside the score. |
+| R5 | The 40/40 diagnosis accuracy is quoted as if a language model had been evaluated | The model card says the default drafter is a grounded template over the same structured checks as the rules, on unambiguous synthetic cases. Optional Azure OpenAI and Ollama were not called for that number. | A reader who skips the card can still over-claim it. The README repeats the limit. |
+| R6 | Ground-truth labels leak into the drafter or the public API | The evidence JSON has no label field. A test checks the prompt and the public trade JSON. The scorer reads labels only to train and to compute the test matrix. | The label column exists in SQLite for the eval. It is not part of the workbench payload. |
+| R7 | The governance log is edited after the fact | SQLite triggers abort `UPDATE` and `DELETE`. A test asserts both. Rebuilding the synthetic book creates a new file when the generator version changes. That is a new book, not an edit of the old log. | A person with the database file can delete the file. The trigger does not survive that. |
+| R8 | A secret is committed | Default provider is `local`. Azure and Ollama settings in `appsettings.json` are empty or point at localhost. `.env.example` has no key. The factory throws if `azure-openai` is selected without an endpoint, deployment, and key, and the error does not echo a key. | Someone can still put a key in a commit. Review the diff. |
+| R9 | The demo is described as a real settlement system or as financial-services experience | The UI banner, the README, and this register say synthetic data, personal project, not a real settlement system. Names, symbols, and the SYNEX calendar are fictional. | Domain questions in an interview can still outrun the teaching model. The honest answer is that this is a learning build. |
+| R10 | The demo container is a hardened production image | Compose runs the API as root so the SQLite volume is writable on Docker Desktop. There is no authentication on the workbench. | Do not expose the ports beyond a local demo. |
+
+Numbers in this register are the ones printed by the Release eval run recorded in `docs/MODEL_CARD.md`.

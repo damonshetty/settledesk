@@ -1,0 +1,10 @@
+**/.git
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/.angular
+data
+TestResults
+*.md
+!README.md
