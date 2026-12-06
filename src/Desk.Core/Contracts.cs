@@ -152,10 +152,14 @@ public sealed class GoldenFile
     public string Version { get; set; } = "";
     public string ClockUtc { get; set; } = "";
     public string CutoffTimeUtc { get; set; } = "";
-    public int CleanTradeCount { get; set; }
-    public int CleanIdStart { get; set; }
-    public int SplitSeed { get; set; }
-    public List<GoldenCase> Cases { get; set; } = [];
+    public int TrainSeed { get; set; }
+    public int TestSeed { get; set; }
+    public int TrainLabelledPerReason { get; set; }
+    public int TestLabelledPerReason { get; set; }
+    public int TrainCleanCount { get; set; }
+    public int TestCleanCount { get; set; }
+    public double AmbiguousRate { get; set; }
+    public List<GoldenCase> DemoCases { get; set; } = [];
     public GoldenRefusal Refusal { get; set; } = new();
 }
 
@@ -190,6 +194,7 @@ public sealed class ModelMeta
     public string Algorithm { get; set; } = "";
     public int Seed { get; set; }
     public double DecisionThreshold { get; set; }
+    public double MeasuredTrainThreshold { get; set; }
     public List<string> Features { get; set; } = [];
     public List<string> ExcludedSignals { get; set; } = [];
     public double MinPrecision { get; set; }

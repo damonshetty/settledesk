@@ -27,9 +27,9 @@ import { cutoffLabel, DeskMeta, pct, QueueItem } from './models';
           <small>{{ meta.scorer.falseNegative }} test fails scored below {{ meta.decisionThreshold }}</small>
         </article>
         <article>
-          <span>Diagnosis</span>
-          <strong>{{ meta.diagnosis.correct }}/{{ meta.diagnosis.labelled }}</strong>
-          <small>{{ meta.diagnosis.citedDrafts }} cited drafts, {{ meta.diagnosis.uncitedDrafts }} uncited</small>
+          <span>Held-out diagnosis</span>
+          <strong>{{ pct(meta.diagnosis.accuracy) }}</strong>
+          <small>{{ meta.diagnosis.correct }} of {{ meta.diagnosis.heldOut }} test-seed trades</small>
         </article>
       </section>
       <p class="quiet scorer-note">{{ meta.scorerNote }}</p>

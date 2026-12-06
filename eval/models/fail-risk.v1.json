@@ -4,6 +4,7 @@
   "seed": 1,
   "l2Regularization": 0.01,
   "decisionThreshold": 0.5,
+  "measuredTrainThreshold": 0.15,
   "features": [
     "ssiMismatch",
     "qtyScaled",
@@ -22,11 +23,11 @@
     "time to cutoff",
     "ground-truth label"
   ],
-  "minPrecision": 1.0,
-  "minRecall": 0.875,
+  "minPrecision": 0.194,
+  "minRecall": 0.8125,
   "lockConfusion": true,
-  "truePositive": 14,
-  "falsePositive": 0,
-  "trueNegative": 80,
-  "falseNegative": 2
+  "truePositive": 13,
+  "falsePositive": 54,
+  "trueNegative": 26,
+  "falseNegative": 3
 }

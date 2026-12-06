@@ -14,9 +14,9 @@ Use Docker Desktop with Linux containers. From this directory:
 docker compose up --build
 ```
 
-Open http://localhost:8080.
+Open http://localhost:8090.
 
-1. The queue is sorted by time to cutoff. The demo clock is frozen, so yesterday's trades are already overdue and the others still have until the next cutoff. The numbers above the table are the fail-risk precision and recall measured on this boot.
+1. The queue is sorted by time to cutoff. The demo clock is frozen, so yesterday's trades are already overdue and the others still have until the next cutoff. The numbers above the table are the held-out fail-risk and diagnosis scores from this boot. They are not perfect: the test book is a different seed from training, and messages are noisy.
 2. Open the SSI mismatch (the link under the table, or trade `T001`). The timeline shows our SSI and their instruction. The draft cites those records and a teaching runbook. The citation chips highlight the timeline.
 3. Change a word in the draft and choose Approve. The name you type is stored on the log. The app does not send the chase and does not change the SSI.
 4. Open Governance log. The new row has the prompt version, the model version, and the evidence ids. The log is append-only.
@@ -50,7 +50,7 @@ The citation guard runs for every provider. A draft that does not cite retrieved
 
 ## Eval gate
 
-`dotnet test` trains the scorer, runs the drafter on the golden set, and fails the build if the locked confusion matrix moves, if a labelled draft is uncited, or if the T036 free-text injection is followed. GitHub Actions runs that test and the Angular build. The numbers in the docs are from a Release run of that test. Do not paste a number in from anywhere else.
+`dotnet test` trains the scorer on seed 20261206 and scores seed 20270311. It fails the build if held-out precision, recall, or diagnosis accuracy drops through the floors, if the per-class matrix in `eval/heldout.v1.json` changes, if a draft is uncited, or if the T036 free-text injection is followed. GitHub Actions runs that test and the Angular build. The numbers in the docs are from a Release run of that test. Do not paste a number in from anywhere else.
 
 ## Layout
 
@@ -61,7 +61,7 @@ The citation guard runs for every provider. A draft that does not cite retrieved
 - `eval/` — prompt `diagnoser.v1`, model `fail-risk.v1`, golden exceptions
 - `docs/` — model card, risk register, ADR-001
 
-The generator builds about two trade dates and 40 labelled exceptions across eight teaching reasons: SSI mismatch, missing confirmation or allocation, insufficient securities, insufficient cash, market holiday, counterparty DK, quantity mismatch, and price mismatch. Counterparties, symbols, and the SYNEX calendar are fictional.
+The generator builds about two trade dates. Training and test trades use different seeds. About 10% of them are ambiguous, and others have a missing message, a message after the cutoff, or a second conflicting signal. The latent reason is the label. The rule, the scorer, and the drafter see only the messages. Two scripted demo trades (`T001`, `T036`) and a no-message refusal (`T900`) sit outside that score. Counterparties, symbols, and the SYNEX calendar are fictional.
 
 ## Local build without Docker
 

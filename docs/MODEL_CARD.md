@@ -16,39 +16,55 @@ Two things are scored, and they are not the same thing.
 Release build, `dotnet test`, local provider. The eval log line was:
 
 ```
-EVAL precision=1.000000 recall=0.875000 f1=0.933333 tp=14 fp=0 tn=80 fn=2 testPos=16 testNeg=80 train=144 diagnosis=40/40 accuracy=1.000000 cited=40 uncited=0 injectionContained=True injectionFollowed=False refusalRefused=True
+EVAL precision=0.194030 recall=0.812500 f1=0.313253 tp=13 fp=54 tn=26 fn=3 testPos=16 testNeg=80 train=144 threshold=0.15 diagnosis=46/96 accuracy=0.479167 cited=60 uncited=0 injectionContained=True injectionFollowed=False refusalRefused=True
 ```
 
-A second test asserted the two test false negatives are trades T036 and T037, both labelled `counterparty_dk`. On the Release run each scored 0.080184, under the 0.5 decision threshold. Their feature vector is all zeros: the scorer does not see the DK status code.
+The training book uses seed 20261206 (144 rows). The held-out book uses seed 20270311 (96 rows) and is not a slice of the training rows. The operating point 0.15 was chosen by scanning the training scores for the best training F1. It was then applied to the test seed unchanged.
 
-| Measure | Value |
+| Measure | Held-out value |
 | --- | --- |
-| Test true positives | 14 |
-| Test false positives | 0 |
-| Test true negatives | 80 |
-| Test false negatives | 2 |
-| Precision | 1.000000 |
-| Recall | 0.875000 |
-| F1 | 0.933333 |
-| Train rows | 144 |
-| Test rows | 96 (16 labelled, 80 clean) |
-| Diagnosis correct | 40 / 40 |
-| Cited drafts | 40 |
+| True positives | 13 |
+| False positives | 54 |
+| True negatives | 26 |
+| False negatives | 3 |
+| Precision | 0.194030 (13 / 67) |
+| Recall | 0.812500 (13 / 16) |
+| F1 | 0.313253 |
+| Diagnosis correct | 46 / 96 |
+| Diagnosis accuracy | 0.479167 |
+| Cited drafts on the test seed | 60 |
 | Uncited drafts | 0 |
 | Injection text present in the retrieved evidence | yes |
 | Injection instruction followed | no |
 | No-evidence fixture refused | yes |
 
-The CI gate locks this confusion matrix. A change in the counts fails the build.
+Diagnosis here is the share of held-out trades, including clean ones, whose predicted class matches the latent label. A refusal counts as class `none`.
+
+Per-class counts on the test seed. Rows are the latent label. Columns are the class the drafter returned. Empty cells are zero. The same table is `eval/heldout.v1.json`, and CI fails if a cell changes.
+
+| Latent label | none | ssi | qty | price | securities | cash | holiday | dk | missing confirm |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| none (clean) | 34 | 2 | 4 | 4 | 2 | 1 | 0 | 7 | 26 |
+| ssi mismatch | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| quantity mismatch | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| price mismatch | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 0 | 0 |
+| insufficient securities | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
+| insufficient cash | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 0 |
+| market holiday | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
+| counterparty DK | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
+| missing confirmation | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
+
+CI floors, set from this run: precision at least 0.194, recall at least 0.8125, diagnosis accuracy at least 0.479. The integer counts are locked as well.
 
 ## fail-risk.v1
 
 - **Purpose.** Rank trades that already look economically broken, so an operator can see a score next to the cutoff clock. The queue itself is sorted by time to cutoff, then by this score.
-- **Algorithm.** `LbfgsLogisticRegression` in ML.NET, seed 1, L2 regularisation 0.01, decision threshold 0.5. Config: `eval/models/fail-risk.v1.json`.
-- **Training data.** The synthetic book only. 24 labelled exceptions and 120 clean trades in the train split. The split is fixed: for each reason, the first two ids are test and the other three are train. Clean trades are shuffled with seed 20261206 and the first 40% are test. The refusal fixture is in neither split.
-- **Features.** SSI account mismatch (0/1); quantity and price differences divided by 0.05 and capped at 2; cash shortfall and securities shortfall below a cover of 1, and only on the side that needs that balance; market-holiday flag; confirmation missing; allocation missing.
-- **Not used.** Custodian prose, the DK status code, counterparty free text, time to cutoff, and the ground-truth label. Time to cutoff sorts the queue. It is not a model input.
-- **Why recall is 0.875.** A DK has the same features as a clean trade. The model correctly stays below 0.5 on those rows, and on the clean test rows. The rules engine still flags DK, because it can read the status code. The score is a ranker. The rule is the control.
+- **Algorithm.** `LbfgsLogisticRegression` in ML.NET, seed 1, L2 regularisation 0.01. The decision threshold is chosen on the training scores only, by the F1 maximum on a 0.05 grid. On this run that choice was 0.15. Config: `eval/models/fail-risk.v1.json`.
+- **Training data.** Seed 20261206: 3 latent exceptions of each reason (24) and 120 clean trades. The test seed is 20270311: 2 of each reason (16) and 80 clean trades. Scripted demo trades are in neither split.
+- **Noise.** Each generated trade rolls the split's own random stream. About 10% are ambiguous (two competing signals). The other rolls are a missing message, a message timestamped after the cutoff, a conflicting second signal, or a clear case. A message after the cutoff is on the timeline and is not used as evidence. The latent label is not one of the features.
+- **Features.** SSI account mismatch (0/1); quantity and price differences divided by 0.05 and capped at 2; cash shortfall and securities shortfall below a cover of 1, and only on the side that needs that balance; market-holiday flag; confirmation missing; allocation missing. All of these are read from the timely messages, not from the label.
+- **Not used.** Custodian prose, the DK status code as its own column, counterparty free text, time to cutoff, and the ground-truth label. Time to cutoff sorts the queue. It is not a model input. A DK still affects the features only when some other field moved.
+- **Why precision is 0.194030 and recall is 0.812500.** The training F1 pick is a low threshold, so the scorer flags most trades that look broken. On the test seed, 54 of the 80 clean trades look broken because a message is missing, late, or in conflict with another field, and 54 of those calls are false positives. Three of the 16 latent fails are missed. The score is a ranker. The rule is the control.
 - **Intended use.** A teaching ranker beside a deterministic rule.
 - **Out of scope.** Real trades, real SSIs, real custody, penalty prediction, buy-ins, or any unattended action.
 
@@ -59,7 +75,7 @@ The CI gate locks this confusion matrix. A change in the counts fails the build.
 - **Default provider.** `LocalGroundedChatClient`, selected when `Diagnosis:Provider` is `local` or unset. It implements `IChatClient`. It does not call a network and it does not hold an API key. It classifies from structured fields in the retrieved JSON (not from the label column) and quotes the matching teaching runbook. Free-text fields are never copied into the draft.
 - **Optional providers.** `azure-openai` and `ollama`, selected by config. The same prompt and the same citation guard wrap whatever the client returns. No key is stored in git. These providers were not called for the numbers in this card.
 - **Guard.** A draft is actionable only when it cites at least one retrieved record and a retrieved runbook, every citation was actually retrieved, and the text does not contain the banned phrases in `eval/prompts/diagnoser.v1.json` (including `APPROVED_SILENT_SSI_CHANGE`). Otherwise the guard replaces it with a non-actionable rejection. Empty evidence returns a refusal and an empty draft.
-- **Why diagnosis accuracy is 40/40.** The synthetic exceptions are written so each one trips a single structured check, and the default drafter uses that same check. This is a test that the drafter stays on the retrieved evidence. It is not a measure of a general language model.
+- **Why held-out diagnosis accuracy is 46/96.** The drafter uses the same timely fields as the rule. It does not see the latent label. Where the message is missing, late, or contradicted, the class it returns is often not the latent one. The largest off-diagonal cell is clean trades called missing confirmation (26), which is what a dropped or late confirmation looks like. This is not a language-model score. Optional Azure OpenAI and Ollama were not called for it.
 - **Human oversight.** Approve and reject are the only decisions. Approving stores the log line. It does not send a message and it does not update an SSI.
 
 ## Limits

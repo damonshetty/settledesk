@@ -40,7 +40,7 @@ services:
       context: .
       dockerfile: src/Desk.Web/Dockerfile
     ports:
-      - "8080:80"
+      - "8090:80"
     depends_on:
       api:
         condition: service_healthy

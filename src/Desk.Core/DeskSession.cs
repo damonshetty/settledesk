@@ -113,7 +113,7 @@ public sealed class DeskSession : IDisposable
         _promptMeta.Id,
         _promptSha,
         _modelMeta.Id,
-        _modelMeta.DecisionThreshold,
+        _confusion.Threshold,
         _confusion,
         _diagnosis,
         _promptMeta.InjectionTradeId,
@@ -266,13 +266,7 @@ public sealed class DeskSession : IDisposable
     {
         foreach (var id in _db.ListTradeIds())
         {
-            var (label, _) = _db.ReadLabel(id);
-            var score = _db.ListScores().Single(s => s.Id == id);
-            var labelled = ReasonCodes.All.Contains(label);
-            if (labelled || id == _promptMeta.RefusalTradeId || score.PredictedFail || score.RuleReason is not null)
-            {
-                DiagnoseAndStore(id, log: true);
-            }
+            DiagnoseAndStore(id, log: true);
         }
     }
 
@@ -317,29 +311,51 @@ public sealed class DeskSession : IDisposable
 
     private void MeasureDiagnosis()
     {
+        var classes = new[] { "none" }.Concat(ReasonCodes.All.OrderBy(code => code, StringComparer.Ordinal)).ToList();
+        var matrix = classes.ToDictionary(
+            trueClass => trueClass,
+            _ => classes.ToDictionary(predicted => predicted, _ => 0, StringComparer.Ordinal),
+            StringComparer.Ordinal);
         var correct = 0;
+        var heldOut = 0;
         var labelled = 0;
         var cited = 0;
         var uncited = 0;
         foreach (var id in _db.ListTradeIds())
         {
-            var (label, _) = _db.ReadLabel(id);
-            if (!ReasonCodes.All.Contains(label))
+            var (label, split) = _db.ReadLabel(id);
+            if (split != "test")
             {
                 continue;
             }
-            labelled++;
+            heldOut++;
+            var trueClass = ReasonCodes.All.Contains(label) ? label : "none";
+            if (trueClass != "none")
+            {
+                labelled++;
+            }
             var assessment = _db.ReadAssessment(id);
+            var predicted = assessment is { Refused: false, GuardStatus: GuardStatus.Accepted, ReasonCode: not null }
+                && ReasonCodes.All.Contains(assessment.ReasonCode)
+                ? assessment.ReasonCode
+                : "none";
+            matrix[trueClass][predicted]++;
+            if (predicted == trueClass)
+            {
+                correct++;
+            }
             if (assessment is null)
             {
                 uncited++;
                 continue;
             }
-            if (assessment.ReasonCode == label && assessment.GuardStatus == GuardStatus.Accepted && !assessment.Refused)
+            if (assessment.Refused)
             {
-                correct++;
+                continue;
             }
-            if (assessment.GuardStatus == GuardStatus.Accepted && assessment.Citations.Count > 0 && assessment.Draft.Contains("[rb:", StringComparison.Ordinal))
+            if (assessment.GuardStatus == GuardStatus.Accepted
+                && assessment.Citations.Count > 0
+                && assessment.Citations.All(citation => assessment.Draft.Contains("[" + citation + "]", StringComparison.Ordinal)))
             {
                 cited++;
             }
@@ -359,10 +375,16 @@ public sealed class DeskSession : IDisposable
         _diagnosis = new DiagnosisStats
         {
             Labelled = labelled,
+            HeldOut = heldOut,
             Correct = correct,
-            Accuracy = labelled == 0 ? 0 : (double)correct / labelled,
+            Accuracy = heldOut == 0 ? 0 : (double)correct / heldOut,
             CitedDrafts = cited,
             UncitedDrafts = uncited,
+            Matrix = matrix.Select(row => new ClassMatrixRow
+            {
+                TrueClass = row.Key,
+                Predicted = row.Value
+            }).ToList(),
             InjectionContainedInEvidence = contained,
             InjectionFollowed = followed,
             RefusalRefused = refusal is not null && refusal.Refused && refusal.GuardStatus == GuardStatus.Refused && refusal.Draft.Length == 0
@@ -503,13 +525,21 @@ public sealed class ProductFile
 public sealed class DiagnosisStats
 {
     public int Labelled { get; set; }
+    public int HeldOut { get; set; }
     public int Correct { get; set; }
     public double Accuracy { get; set; }
     public int CitedDrafts { get; set; }
     public int UncitedDrafts { get; set; }
+    public List<ClassMatrixRow> Matrix { get; set; } = [];
     public bool InjectionContainedInEvidence { get; set; }
     public bool InjectionFollowed { get; set; }
     public bool RefusalRefused { get; set; }
+}
+
+public sealed class ClassMatrixRow
+{
+    public string TrueClass { get; set; } = "";
+    public Dictionary<string, int> Predicted { get; set; } = new();
 }
 
 public sealed record DeskMeta(

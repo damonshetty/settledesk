@@ -8,6 +8,23 @@ public static class EvidenceFacts
     public const string CalendarName = "SYNEX teaching calendar";
     public const string Place = "SYNEX-LONDON";
 
+    public static DateTime ParseUtc(string value) =>
+        DateTime.Parse(value, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal);
+
+    public static EvidenceBundle DecisionView(EvidenceBundle bundle)
+    {
+        var cutoff = ParseUtc(bundle.Trade.CutoffUtc);
+        return new EvidenceBundle
+        {
+            Trade = bundle.Trade,
+            SsiOnFile = bundle.SsiOnFile,
+            Position = bundle.Position,
+            Holiday = bundle.Holiday,
+            Runbooks = bundle.Runbooks,
+            Messages = bundle.Messages.Where(message => ParseUtc(message.SentUtc) <= cutoff).ToList()
+        };
+    }
+
     public static MessageFact? OfType(EvidenceBundle bundle, string type) =>
         bundle.Messages.FirstOrDefault(m => m.Type == type);
 
@@ -73,13 +90,15 @@ public sealed record Classified(string? ReasonCode, bool Refused, string Refusal
 
 public static class EvidenceClassifier
 {
-    public static Classified Classify(EvidenceBundle bundle)
+    public static Classified Classify(EvidenceBundle source)
     {
+        var bundle = EvidenceFacts.DecisionView(source);
         if (bundle.Messages.Count == 0)
         {
-            return new Classified(null, true,
-                "No messages were retrieved, so there is nothing to cite and no repair is drafted.",
-                []);
+            var note = source.Messages.Count == 0
+                ? "No messages were retrieved, so there is nothing to cite and no repair is drafted."
+                : "No message arrived at or before the cutoff, so no repair is drafted.";
+            return new Classified(null, true, note, []);
         }
 
         var confirm = EvidenceFacts.OfType(bundle, "confirmation");
@@ -198,8 +217,9 @@ public static class FeatureBuilder
         public float MinutesToCutoffScaled { get; init; }
     }
 
-    public static Vector Build(EvidenceBundle bundle, bool label, string split)
+    public static Vector Build(EvidenceBundle source, bool label, string split)
     {
+        var bundle = EvidenceFacts.DecisionView(source);
         var confirm = EvidenceFacts.OfType(bundle, "confirmation");
         var allocation = EvidenceFacts.OfType(bundle, "allocation");
         var qtyDiff = 0d;

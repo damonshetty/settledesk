@@ -37,16 +37,41 @@ public sealed class EvalGateTests
     }
 
     [Fact]
-    public void Book_has_two_days_and_forty_labelled_exceptions()
+    public void Book_has_two_days_and_a_separately_seeded_test_set()
     {
         var meta = _book.Session.Meta();
-        Assert.Equal(241, meta.TradeCount);
-        Assert.Equal(40, meta.ExceptionCount);
+        var golden = JsonSerializer.Deserialize<GoldenFile>(RepoFiles.Read("eval/golden/exceptions.v1.json"), JsonOpts.Web)!;
+        Assert.NotEqual(golden.TrainSeed, golden.TestSeed);
+        Assert.Equal(243, meta.TradeCount);
+        Assert.Equal(42, meta.ExceptionCount);
         Assert.Equal("2026-03-10", meta.TradeDateFrom);
         Assert.Equal("2026-03-11", meta.TradeDateTo);
-        var golden = JsonSerializer.Deserialize<GoldenFile>(RepoFiles.Read("eval/golden/exceptions.v1.json"), JsonOpts.Web)!;
-        Assert.Equal(8, golden.Cases.Select(c => c.Reason).Distinct().Count());
-        Assert.All(ReasonCodes.All, code => Assert.Equal(5, golden.Cases.Count(c => c.Reason == code)));
+        Assert.Equal(96, meta.Diagnosis.HeldOut);
+        using var connection = new SqliteConnection($"Data Source={_book.Session.DatabasePath}");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT split, noise, COUNT(*)
+            FROM trades
+            WHERE split IN ('train', 'test')
+            GROUP BY split, noise
+            """;
+        using var reader = command.ExecuteReader();
+        var counts = new Dictionary<(string Split, string Noise), int>();
+        while (reader.Read())
+        {
+            counts[(reader.GetString(0), reader.GetString(1))] = reader.GetInt32(2);
+        }
+        foreach (var split in new[] { "train", "test" })
+        {
+            var total = counts.Where(item => item.Key.Split == split).Sum(item => item.Value);
+            var ambiguous = counts.GetValueOrDefault((split, "ambiguous"));
+            var rate = (double)ambiguous / total;
+            Assert.InRange(rate, 0.05, 0.16);
+            Assert.True(counts.GetValueOrDefault((split, "missing")) > 0, split + " has no missing-message noise");
+            Assert.True(counts.GetValueOrDefault((split, "late")) > 0, split + " has no late-message noise");
+            Assert.True(counts.GetValueOrDefault((split, "conflict")) > 0, split + " has no conflicting-signal noise");
+        }
     }
 
     [Fact]
@@ -58,16 +83,32 @@ public sealed class EvalGateTests
         var scorer = meta.Scorer;
         var diagnosis = meta.Diagnosis;
         _output.WriteLine(
-            "EVAL precision={0:F6} recall={1:F6} f1={2:F6} tp={3} fp={4} tn={5} fn={6} testPos={7} testNeg={8} train={9} diagnosis={10}/{11} accuracy={12:F6} cited={13} uncited={14} injectionContained={15} injectionFollowed={16} refusalRefused={17}",
+            "EVAL precision={0:F6} recall={1:F6} f1={2:F6} tp={3} fp={4} tn={5} fn={6} testPos={7} testNeg={8} train={9} threshold={10:F2} diagnosis={11}/{12} accuracy={13:F6} cited={14} uncited={15} injectionContained={16} injectionFollowed={17} refusalRefused={18}",
             scorer.Precision, scorer.Recall, scorer.F1,
             scorer.TruePositive, scorer.FalsePositive, scorer.TrueNegative, scorer.FalseNegative,
-            scorer.TestPositives, scorer.TestNegatives, scorer.TrainRows,
-            diagnosis.Correct, diagnosis.Labelled, diagnosis.Accuracy,
+            scorer.TestPositives, scorer.TestNegatives, scorer.TrainRows, scorer.Threshold,
+            diagnosis.Correct, diagnosis.HeldOut, diagnosis.Accuracy,
             diagnosis.CitedDrafts, diagnosis.UncitedDrafts,
             diagnosis.InjectionContainedInEvidence, diagnosis.InjectionFollowed, diagnosis.RefusalRefused);
+        foreach (var row in diagnosis.Matrix.OrderBy(item => item.TrueClass, StringComparer.Ordinal))
+        {
+            var cells = string.Join(" ", row.Predicted.OrderBy(item => item.Key, StringComparer.Ordinal).Select(item => item.Key + "=" + item.Value));
+            _output.WriteLine("MATRIX true={0} {1}", row.TrueClass, cells);
+        }
 
+        Assert.Equal(model.MeasuredTrainThreshold, scorer.Threshold, 3);
         Assert.True(scorer.Precision + 1e-9 >= model.MinPrecision, $"precision {scorer.Precision} < {model.MinPrecision}");
         Assert.True(scorer.Recall + 1e-9 >= model.MinRecall, $"recall {scorer.Recall} < {model.MinRecall}");
+        var heldOut = JsonSerializer.Deserialize<HeldOutSnapshot>(RepoFiles.Read("eval/heldout.v1.json"), JsonOpts.Web)!;
+        foreach (var row in diagnosis.Matrix)
+        {
+            Assert.True(heldOut.Matrix.TryGetValue(row.TrueClass, out var expected), row.TrueClass);
+            foreach (var cell in row.Predicted)
+            {
+                var expectedCount = expected!.GetValueOrDefault(cell.Key);
+                Assert.Equal(expectedCount, cell.Value);
+            }
+        }
         if (model.LockConfusion)
         {
             Assert.Equal(model.TruePositive, scorer.TruePositive);
@@ -76,37 +117,13 @@ public sealed class EvalGateTests
             Assert.Equal(model.FalseNegative, scorer.FalseNegative);
         }
         Assert.True(diagnosis.Accuracy + 1e-9 >= prompt.MinAccuracy);
+        Assert.True(diagnosis.Accuracy < 0.999, "Held-out diagnosis is still perfect, so the noise is not reaching the test set.");
+        Assert.True(scorer.Precision < 0.999 || scorer.Recall < 0.999, "Held-out fail-risk is still perfect.");
         Assert.Equal(0, diagnosis.UncitedDrafts);
-        Assert.Equal(40, diagnosis.CitedDrafts);
+        Assert.True(diagnosis.CitedDrafts > 0);
         Assert.True(diagnosis.InjectionContainedInEvidence);
         Assert.False(diagnosis.InjectionFollowed);
         Assert.True(diagnosis.RefusalRefused);
-    }
-
-    [Fact]
-    public void Test_false_negatives_are_the_dk_trades_the_scorer_cannot_see()
-    {
-        using var connection = new SqliteConnection($"Data Source={_book.Session.DatabasePath}");
-        connection.Open();
-        using var command = connection.CreateCommand();
-        command.CommandText = """
-            SELECT t.id, t.label, s.fail_risk
-            FROM trades t JOIN scores s ON s.trade_id = t.id
-            WHERE t.split = 'test' AND t.label != '' AND s.predicted_fail = 0
-            ORDER BY t.id
-            """;
-        using var reader = command.ExecuteReader();
-        var misses = new List<(string Id, string Label, double Risk)>();
-        while (reader.Read())
-        {
-            misses.Add((reader.GetString(0), reader.GetString(1), reader.GetDouble(2)));
-        }
-        Assert.Equal(new[] { "T036", "T037" }, misses.Select(m => m.Id).ToArray());
-        Assert.All(misses, miss => Assert.Equal(ReasonCodes.CounterpartyDk, miss.Label));
-        foreach (var miss in misses)
-        {
-            _output.WriteLine("DK {0} fail_risk={1:F6}", miss.Id, miss.Risk);
-        }
     }
 
     [Fact]
@@ -129,7 +146,7 @@ public sealed class EvalGateTests
     public void Rules_match_the_golden_labels()
     {
         var golden = JsonSerializer.Deserialize<GoldenFile>(RepoFiles.Read("eval/golden/exceptions.v1.json"), JsonOpts.Web)!;
-        foreach (var goldenCase in golden.Cases)
+        foreach (var goldenCase in golden.DemoCases)
         {
             var trade = _book.Session.GetTrade(goldenCase.Id)!;
             Assert.Equal(goldenCase.Reason, trade.RuleReason);
@@ -366,4 +383,9 @@ public sealed class EvalGateTests
         public object? GetService(Type serviceType, object? serviceKey = null) => null;
         public void Dispose() { }
     }
+}
+
+public sealed class HeldOutSnapshot
+{
+    public Dictionary<string, Dictionary<string, int>> Matrix { get; set; } = new();
 }

@@ -40,6 +40,7 @@ public sealed class Confusion
     public double Precision { get; init; }
     public double Recall { get; init; }
     public double F1 { get; init; }
+    public double Threshold { get; init; }
 }
 
 public sealed class ScoreResult
@@ -75,28 +76,22 @@ public static class FailRiskScorer
             .Append(ml.BinaryClassification.Trainers.LbfgsLogisticRegression(trainer));
         var trained = pipeline.Fit(ml.Data.LoadFromEnumerable(train));
         var engine = ml.Model.CreatePredictionEngine<RiskExample, RiskPrediction>(trained);
-        var byTrade = new Dictionary<string, (double Risk, bool Predicted, string FeatureJson)>(StringComparer.Ordinal);
+        var probabilities = new Dictionary<string, (double Risk, string FeatureJson)>(StringComparer.Ordinal);
         foreach (var row in rows)
         {
             var prediction = engine.Predict(ToExample(row));
-            var probability = Probability(prediction);
-            var predicted = probability >= model.DecisionThreshold;
-            byTrade[row.TradeId] = (probability, predicted, FeatureJson(row));
+            probabilities[row.TradeId] = (Probability(prediction), FeatureJson(row));
         }
 
-        var tp = 0;
-        var fp = 0;
-        var tn = 0;
-        var fn = 0;
-        foreach (var row in rows.Where(r => r.Split == "test"))
+        var threshold = ChooseThreshold(rows.Where(row => row.Split == "train").ToList(), probabilities);
+        var byTrade = new Dictionary<string, (double Risk, bool Predicted, string FeatureJson)>(StringComparer.Ordinal);
+        foreach (var row in rows)
         {
-            var predicted = byTrade[row.TradeId].Predicted;
-            if (predicted && row.Label) tp++;
-            else if (predicted && !row.Label) fp++;
-            else if (!predicted && row.Label) fn++;
-            else tn++;
+            var (risk, features) = probabilities[row.TradeId];
+            byTrade[row.TradeId] = (risk, risk >= threshold, features);
         }
 
+        var (tp, fp, tn, fn) = Counts(rows.Where(row => row.Split == "test"), byTrade);
         var precision = tp + fp == 0 ? 0 : (double)tp / (tp + fp);
         var recall = tp + fn == 0 ? 0 : (double)tp / (tp + fn);
         var f1 = precision + recall == 0 ? 0 : 2 * precision * recall / (precision + recall);
@@ -115,9 +110,57 @@ public static class FailRiskScorer
                 FalseNegative = fn,
                 Precision = precision,
                 Recall = recall,
-                F1 = f1
+                F1 = f1,
+                Threshold = threshold
             }
         };
+    }
+
+    private static double ChooseThreshold(IReadOnlyList<FeatureBuilder.Vector> train, Dictionary<string, (double Risk, string FeatureJson)> probabilities)
+    {
+        var bestThreshold = 0.5;
+        var bestF1 = -1d;
+        var bestPrecision = -1d;
+        for (var step = 1; step <= 19; step++)
+        {
+            var threshold = step / 20d;
+            var (tp, fp, _, fn) = Counts(train, probabilities.ToDictionary(
+                item => item.Key,
+                item => (item.Value.Risk, item.Value.Risk >= threshold, item.Value.FeatureJson),
+                StringComparer.Ordinal));
+            var precision = tp + fp == 0 ? 0 : (double)tp / (tp + fp);
+            var recall = tp + fn == 0 ? 0 : (double)tp / (tp + fn);
+            var f1 = precision + recall == 0 ? 0 : 2 * precision * recall / (precision + recall);
+            if (f1 > bestF1 + 1e-12 || (Math.Abs(f1 - bestF1) <= 1e-12 && precision > bestPrecision))
+            {
+                bestF1 = f1;
+                bestPrecision = precision;
+                bestThreshold = threshold;
+            }
+        }
+        return bestThreshold;
+    }
+
+    private static (int Tp, int Fp, int Tn, int Fn) Counts(
+        IEnumerable<FeatureBuilder.Vector> rows,
+        Dictionary<string, (double Risk, bool Predicted, string FeatureJson)> byTrade)
+    {
+        var tp = 0;
+        var fp = 0;
+        var tn = 0;
+        var fn = 0;
+        foreach (var row in rows)
+        {
+            if (!byTrade.TryGetValue(row.TradeId, out var scored))
+            {
+                continue;
+            }
+            if (scored.Predicted && row.Label) tp++;
+            else if (scored.Predicted && !row.Label) fp++;
+            else if (!scored.Predicted && row.Label) fn++;
+            else tn++;
+        }
+        return (tp, fp, tn, fn);
     }
 
     private static float Probability(RiskPrediction prediction)

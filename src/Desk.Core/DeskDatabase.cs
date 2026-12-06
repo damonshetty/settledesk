@@ -76,7 +76,8 @@ public sealed class DeskDatabase : IDisposable
                   settlement_date TEXT NOT NULL,
                   cutoff_utc TEXT NOT NULL,
                   label TEXT NOT NULL,
-                  split TEXT NOT NULL
+                  split TEXT NOT NULL,
+                  noise TEXT NOT NULL
                 );
                 CREATE TABLE IF NOT EXISTS messages (
                   id TEXT PRIMARY KEY,
@@ -254,10 +255,10 @@ public sealed class DeskDatabase : IDisposable
                 Exec("""
                     INSERT INTO trades (
                       id, trade_ref, side, symbol, instrument_name, quantity, price, currency, consideration,
-                      counterparty_id, counterparty_name, trade_date, settlement_date, cutoff_utc, label, split)
+                      counterparty_id, counterparty_name, trade_date, settlement_date, cutoff_utc, label, split, noise)
                     VALUES (
                       $id, $ref, $side, $symbol, $name, $qty, $price, $ccy, $consideration,
-                      $cp, $cpName, $tradeDate, $settle, $cutoff, $label, $split)
+                      $cp, $cpName, $tradeDate, $settle, $cutoff, $label, $split, $noise)
                     """,
                     ("$id", trade.Id),
                     ("$ref", trade.TradeRef),
@@ -274,7 +275,8 @@ public sealed class DeskDatabase : IDisposable
                     ("$settle", trade.SettlementDate),
                     ("$cutoff", trade.CutoffUtc),
                     ("$label", trade.Label),
-                    ("$split", trade.Split));
+                    ("$split", trade.Split),
+                    ("$noise", trade.Noise));
             }
             foreach (var position in book.Positions)
             {

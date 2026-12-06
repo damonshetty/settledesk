@@ -27,6 +27,7 @@ export interface DeskMeta {
   };
   diagnosis: {
     labelled: number;
+    heldOut: number;
     correct: number;
     accuracy: number;
     citedDrafts: number;
