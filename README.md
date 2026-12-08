@@ -73,3 +73,7 @@ cd src/Desk.Web && npm ci && npm start
 ```
 
 The API listens on http://localhost:5080. The Angular dev server proxies `/api` to it.
+
+## Licence
+
+Copyright © 2026 Damon Shetty. All rights reserved. This code is shared for viewing as part of my portfolio and may not be copied, modified or used without permission. See LICENSE.
