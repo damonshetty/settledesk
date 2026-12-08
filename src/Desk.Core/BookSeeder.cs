@@ -18,7 +18,7 @@ public static class BookSeeder
         ReasonCodes.PriceMismatch,
         ReasonCodes.CounterpartyDk
     ];
-    public const string BookOwner = "Hornbeam Asset Management";
+    public const string BookOwner = "Melilotwick Asset Management";
 
     private sealed record Party(string Id, string Name);
     private sealed record Instrument(string Symbol, string Name);
@@ -461,7 +461,7 @@ public static class BookSeeder
         }
         seq = book.Messages.Count(message => message.TradeId == trade.Id) + 1;
         Add(book, trade, ref seq, "allocation", "ALLO",
-            $"Allocation for {trade.TradeRef} booked to the Hornbeam depot account.",
+            $"Allocation for {trade.TradeRef} booked to the Melilotwick depot account.",
             new Dictionary<string, string>());
     }
 
@@ -519,7 +519,7 @@ public static class BookSeeder
         if (includeAllocation)
         {
             Add(book, trade, ref seq, "allocation", "ALLO",
-                $"Allocation for {trade.TradeRef} booked to the Hornbeam depot account.",
+                $"Allocation for {trade.TradeRef} booked to the Melilotwick depot account.",
                 new Dictionary<string, string>());
         }
         Add(book, trade, ref seq, "custodian_status", custodianStatus, custodianBody, new Dictionary<string, string> { ["status"] = custodianStatus });
