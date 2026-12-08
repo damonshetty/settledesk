@@ -80,4 +80,4 @@ CI floors, set from this run: precision at least 0.194, recall at least 0.8125, 
 
 ## Limits
 
-The book is fictional: Hornbeam Asset Management, five fictional counterparties, symbols `SYN.*`, and a fictional SYNEX calendar. Reason codes are a teaching set inspired by public fail categories, not a market code list. Figures above will not hold on real settlement traffic.
+The book is fictional: Melilotwick Asset Management, five fictional counterparties, symbols `SYN.*`, and a fictional SYNEX calendar. Reason codes are a teaching set inspired by public fail categories, not a market code list. Figures above will not hold on real settlement traffic.
