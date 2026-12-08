@@ -1,0 +1,36 @@
+{
+  "trainSeed": 20261206,
+  "testSeed": 20270311,
+  "classes": [
+    "none",
+    "counterparty_dk",
+    "insufficient_cash",
+    "insufficient_securities",
+    "market_holiday",
+    "missing_confirmation",
+    "price_mismatch",
+    "quantity_mismatch",
+    "ssi_mismatch"
+  ],
+  "matrix": {
+    "none": {
+      "none": 34,
+      "counterparty_dk": 7,
+      "insufficient_cash": 1,
+      "insufficient_securities": 2,
+      "market_holiday": 0,
+      "missing_confirmation": 26,
+      "price_mismatch": 4,
+      "quantity_mismatch": 4,
+      "ssi_mismatch": 2
+    },
+    "counterparty_dk": { "counterparty_dk": 1, "ssi_mismatch": 1 },
+    "insufficient_cash": { "insufficient_cash": 2 },
+    "insufficient_securities": { "insufficient_securities": 1, "none": 1 },
+    "market_holiday": { "market_holiday": 2 },
+    "missing_confirmation": { "missing_confirmation": 2 },
+    "price_mismatch": { "price_mismatch": 2 },
+    "quantity_mismatch": { "quantity_mismatch": 1, "missing_confirmation": 1 },
+    "ssi_mismatch": { "ssi_mismatch": 1, "none": 1 }
+  }
+}

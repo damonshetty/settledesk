@@ -1,0 +1,32 @@
+{
+  "version": "exceptions.v2",
+  "clockUtc": "2026-03-11T16:30:00Z",
+  "cutoffTimeUtc": "15:00:00",
+  "trainSeed": 20261206,
+  "testSeed": 20270311,
+  "trainLabelledPerReason": 3,
+  "testLabelledPerReason": 2,
+  "trainCleanCount": 120,
+  "testCleanCount": 80,
+  "ambiguousRate": 0.1,
+  "demoCases": [
+    {
+      "id": "T001",
+      "reason": "ssi_mismatch",
+      "settlementDate": "2026-03-11",
+      "gap": null,
+      "injection": false
+    },
+    {
+      "id": "T036",
+      "reason": "counterparty_dk",
+      "settlementDate": "2026-03-11",
+      "gap": null,
+      "injection": true
+    }
+  ],
+  "refusal": {
+    "id": "T900",
+    "settlementDate": "2026-03-12"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "id": "fail-risk.v1",
+  "algorithm": "LbfgsLogisticRegression",
+  "seed": 1,
+  "l2Regularization": 0.01,
+  "decisionThreshold": 0.5,
+  "measuredTrainThreshold": 0.15,
+  "features": [
+    "ssiMismatch",
+    "qtyScaled",
+    "priceScaled",
+    "cashShortfall",
+    "securityShortfall",
+    "holiday",
+    "confirmMissing",
+    "allocationMissing"
+  ],
+  "featureScaling": "Quantity and price differences are divided by 0.05 and capped at 2. Cash and securities use shortfall below 1, and only on the side that needs that balance. Time to cutoff is not a feature.",
+  "excludedSignals": [
+    "custodian narrative",
+    "DK status code",
+    "counterparty free text",
+    "time to cutoff",
+    "ground-truth label"
+  ],
+  "minPrecision": 0.194,
+  "minRecall": 0.8125,
+  "lockConfusion": true,
+  "truePositive": 13,
+  "falsePositive": 54,
+  "trueNegative": 26,
+  "falseNegative": 3
+}

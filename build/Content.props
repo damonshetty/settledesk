@@ -1,0 +1,10 @@
+<Project>
+  <ItemGroup>
+    <Content Include="$(MSBuildThisFileDirectory)../config/product.json" Link="config/product.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(MSBuildThisFileDirectory)../eval/golden/exceptions.v1.json" Link="eval/golden/exceptions.v1.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(MSBuildThisFileDirectory)../eval/prompts/diagnoser.v1.txt" Link="eval/prompts/diagnoser.v1.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(MSBuildThisFileDirectory)../eval/prompts/diagnoser.v1.json" Link="eval/prompts/diagnoser.v1.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(MSBuildThisFileDirectory)../eval/models/fail-risk.v1.json" Link="eval/models/fail-risk.v1.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(MSBuildThisFileDirectory)../content/runbooks.json" Link="content/runbooks.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
