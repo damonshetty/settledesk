@@ -1,6 +1,30 @@
-# Settlement exceptions workbench
+# SettleDesk: settlement exceptions workbench
 
 Synthetic data. Personal portfolio project. Not a real settlement system.
+
+## At a glance
+
+**What it does:** Trade settlement exceptions on a fictional T+1 book: flags why a trade is failing or about to fail, ranks fail risk with ML.NET, drafts a cited chase, and waits for a person to approve, edit or reject it.
+
+**Why it matters in finance:** The UK and US moves to T+1 settlement leave operations teams less time to fix failing trades. SettleDesk shows rules, an ML.NET fail-risk model, a grounded drafter and a read-only MCP server working together, with a human gate and an append-only log.
+
+**Live demo:** _coming soon (link to be added once deployed)._
+
+**Built with:** C# / .NET 8, ASP.NET Core minimal APIs, ML.NET, SQLite, Angular. All data is synthetic.
+
+## Screenshots
+
+**Exceptions queue sorted by time to cutoff**
+
+![Exceptions queue sorted by time to cutoff](docs/screenshots/queue.png)
+
+**Trade detail: SSI, depot, calendar, message timeline and drafted chase**
+
+![Trade detail: SSI, depot, calendar, message timeline and drafted chase](docs/screenshots/trade-detail.png)
+
+**Governance log**
+
+![Governance log](docs/screenshots/governance.png)
 
 The name on the screen comes from one place: the `name` field in [`config/product.json`](config/product.json). The current value is SettleDesk. Rename it there.
 
