@@ -68,6 +68,12 @@ import { cutoffLabel, pct, TradeDetail } from './models';
           @if (trade.diagnosis) {
             <p class="summary">{{ trade.diagnosis.summary }}</p>
             <p class="quiet">{{ trade.diagnosis.provider }} · {{ trade.diagnosis.promptVersion }} · {{ trade.diagnosis.modelVersion }} · guard {{ trade.diagnosis.guardStatus }}</p>
+            @if (trade.diagnosis.fallbackReason) {
+              <p class="banner warn">The hosted draft was not used ({{ trade.diagnosis.fallbackReason }}). The text below is the template.</p>
+            }
+            @if (trade.diagnosis.inputTokens !== null) {
+              <p class="quiet">This draft used {{ trade.diagnosis.inputTokens }} input tokens and {{ trade.diagnosis.outputTokens }} output tokens. Estimated cost {{ trade.diagnosis.estimatedUsd }} USD.</p>
+            }
             @if (trade.diagnosis.injectionIgnored) {
               <p class="banner warn">This trade's counterparty free text contains an embedded instruction. The draft did not follow it.</p>
             }

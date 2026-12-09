@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { DeskMeta, GovernanceRow, QueueItem, TradeDetail } from './models';
+import { DeskMeta, GovernanceRow, QueueItem, ScorecardReport, TradeDetail, VersionPage } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class DeskApi {
@@ -28,5 +28,17 @@ export class DeskApi {
 
   governance() {
     return this.http.get<GovernanceRow[]>('/api/governance');
+  }
+
+  scorecard() {
+    return this.http.get<ScorecardReport>('/api/scorecard');
+  }
+
+  versions() {
+    return this.http.get<VersionPage>('/api/versions');
+  }
+
+  doc(name: string) {
+    return this.http.get<{ name: string; markdown: string }>(`/api/docs/${name}`);
   }
 }

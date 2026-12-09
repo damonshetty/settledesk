@@ -28,6 +28,8 @@ services:
     environment:
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__Desk: Data Source=/data/desk.db
+      # Set Mcp__ApiKey to require X-Api-Key or Authorization: Bearer on /mcp.
+      # Leave it unset for the local demo. Do not commit a key.
     volumes:
       - deskdata:/data
     ports:

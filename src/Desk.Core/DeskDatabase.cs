@@ -135,7 +135,22 @@ public sealed class DeskDatabase : IDisposable
                   prompt_version TEXT NOT NULL,
                   prompt_sha TEXT NOT NULL,
                   model_version TEXT NOT NULL,
-                  diagnosed_utc TEXT NOT NULL
+                  diagnosed_utc TEXT NOT NULL,
+                  fallback_reason TEXT NULL,
+                  estimated_usd TEXT NULL,
+                  input_tokens INTEGER NULL,
+                  output_tokens INTEGER NULL
+                );
+                CREATE TABLE IF NOT EXISTS draft_usage (
+                  id INTEGER PRIMARY KEY AUTOINCREMENT,
+                  at_utc TEXT NOT NULL,
+                  trade_id TEXT NOT NULL,
+                  provider TEXT NOT NULL,
+                  input_tokens INTEGER NULL,
+                  output_tokens INTEGER NULL,
+                  estimated_usd TEXT NOT NULL,
+                  usage_missing INTEGER NOT NULL,
+                  fallback_reason TEXT NULL
                 );
                 CREATE TABLE IF NOT EXISTS governance_log (
                   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -160,7 +175,27 @@ public sealed class DeskDatabase : IDisposable
                   SELECT RAISE(ABORT, 'governance_log is append-only');
                 END;
                 """);
+            EnsureColumn("assessments", "fallback_reason", "TEXT NULL");
+            EnsureColumn("assessments", "estimated_usd", "TEXT NULL");
+            EnsureColumn("assessments", "input_tokens", "INTEGER NULL");
+            EnsureColumn("assessments", "output_tokens", "INTEGER NULL");
         }
+    }
+
+    private void EnsureColumn(string table, string column, string type)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = "PRAGMA table_info(" + table + ")";
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            if (string.Equals(reader.GetString(1), column, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+        }
+        reader.Close();
+        Exec("ALTER TABLE " + table + " ADD COLUMN " + column + " " + type);
     }
 
     public int CountTrades()
@@ -488,10 +523,12 @@ public sealed class DeskDatabase : IDisposable
             Exec("""
                 INSERT INTO assessments (
                   trade_id, reason_code, refused, summary, draft, citations_json, guard_status,
-                  injection_ignored, provider, prompt_version, prompt_sha, model_version, diagnosed_utc)
+                  injection_ignored, provider, prompt_version, prompt_sha, model_version, diagnosed_utc,
+                  fallback_reason, estimated_usd, input_tokens, output_tokens)
                 VALUES (
                   $id, $reason, $refused, $summary, $draft, $citations, $guard,
-                  $injection, $provider, $prompt, $sha, $model, $at)
+                  $injection, $provider, $prompt, $sha, $model, $at,
+                  $fallback, $usd, $input, $output)
                 ON CONFLICT(trade_id) DO UPDATE SET
                   reason_code = excluded.reason_code,
                   refused = excluded.refused,
@@ -504,7 +541,11 @@ public sealed class DeskDatabase : IDisposable
                   prompt_version = excluded.prompt_version,
                   prompt_sha = excluded.prompt_sha,
                   model_version = excluded.model_version,
-                  diagnosed_utc = excluded.diagnosed_utc
+                  diagnosed_utc = excluded.diagnosed_utc,
+                  fallback_reason = excluded.fallback_reason,
+                  estimated_usd = excluded.estimated_usd,
+                  input_tokens = excluded.input_tokens,
+                  output_tokens = excluded.output_tokens
                 """,
                 ("$id", assessment.TradeId),
                 ("$reason", (object?)assessment.ReasonCode ?? DBNull.Value),
@@ -518,7 +559,11 @@ public sealed class DeskDatabase : IDisposable
                 ("$prompt", assessment.PromptVersion),
                 ("$sha", assessment.PromptSha),
                 ("$model", assessment.ModelVersion),
-                ("$at", assessment.DiagnosedUtc));
+                ("$at", assessment.DiagnosedUtc),
+                ("$fallback", (object?)assessment.FallbackReason ?? DBNull.Value),
+                ("$usd", (object?)assessment.EstimatedUsd ?? DBNull.Value),
+                ("$input", assessment.InputTokens.HasValue ? assessment.InputTokens.Value : DBNull.Value),
+                ("$output", assessment.OutputTokens.HasValue ? assessment.OutputTokens.Value : DBNull.Value));
         }
     }
 
@@ -537,11 +582,7 @@ public sealed class DeskDatabase : IDisposable
         lock (_gate)
         {
             using var command = _connection.CreateCommand();
-            command.CommandText = """
-                SELECT trade_id, reason_code, refused, summary, draft, citations_json, guard_status,
-                       injection_ignored, provider, prompt_version, prompt_sha, model_version, diagnosed_utc
-                FROM assessments WHERE trade_id = $id
-                """;
+            command.CommandText = AssessmentSelect + " WHERE trade_id = $id";
             command.Parameters.AddWithValue("$id", tradeId);
             using var reader = command.ExecuteReader();
             return reader.Read() ? ReadAssessment(reader) : null;
@@ -553,11 +594,7 @@ public sealed class DeskDatabase : IDisposable
         lock (_gate)
         {
             using var command = _connection.CreateCommand();
-            command.CommandText = """
-                SELECT trade_id, reason_code, refused, summary, draft, citations_json, guard_status,
-                       injection_ignored, provider, prompt_version, prompt_sha, model_version, diagnosed_utc
-                FROM assessments ORDER BY trade_id
-                """;
+            command.CommandText = AssessmentSelect + " ORDER BY trade_id";
             using var reader = command.ExecuteReader();
             var list = new List<StoredAssessment>();
             while (reader.Read())
@@ -748,8 +785,70 @@ public sealed class DeskDatabase : IDisposable
         PromptVersion = reader.GetString(9),
         PromptSha = reader.GetString(10),
         ModelVersion = reader.GetString(11),
-        DiagnosedUtc = reader.GetString(12)
+        DiagnosedUtc = reader.GetString(12),
+        FallbackReason = reader.FieldCount > 13 && !reader.IsDBNull(13) ? reader.GetString(13) : null,
+        EstimatedUsd = reader.FieldCount > 14 && !reader.IsDBNull(14) ? reader.GetString(14) : null,
+        InputTokens = reader.FieldCount > 15 && !reader.IsDBNull(15) ? reader.GetInt64(15) : null,
+        OutputTokens = reader.FieldCount > 16 && !reader.IsDBNull(16) ? reader.GetInt64(16) : null
     };
+
+    private const string AssessmentSelect = """
+        SELECT trade_id, reason_code, refused, summary, draft, citations_json, guard_status,
+               injection_ignored, provider, prompt_version, prompt_sha, model_version, diagnosed_utc,
+               fallback_reason, estimated_usd, input_tokens, output_tokens
+        FROM assessments
+        """;
+
+    public void AppendUsage(DraftUsageRow row)
+    {
+        lock (_gate)
+        {
+            Exec("""
+                INSERT INTO draft_usage (
+                  at_utc, trade_id, provider, input_tokens, output_tokens, estimated_usd, usage_missing, fallback_reason)
+                VALUES ($at, $trade, $provider, $input, $output, $usd, $missing, $fallback)
+                """,
+                ("$at", row.AtUtc),
+                ("$trade", row.TradeId),
+                ("$provider", row.Provider),
+                ("$input", row.InputTokens.HasValue ? row.InputTokens.Value : DBNull.Value),
+                ("$output", row.OutputTokens.HasValue ? row.OutputTokens.Value : DBNull.Value),
+                ("$usd", row.EstimatedUsd),
+                ("$missing", row.UsageMissing ? 1 : 0),
+                ("$fallback", (object?)row.FallbackReason ?? DBNull.Value));
+        }
+    }
+
+    public (decimal Usd, long InputTokens, long OutputTokens) SumUsageSince(string dayPrefix)
+    {
+        lock (_gate)
+        {
+            using var command = _connection.CreateCommand();
+            command.CommandText = """
+                SELECT estimated_usd, input_tokens, output_tokens
+                FROM draft_usage
+                WHERE at_utc >= $day
+                """;
+            command.Parameters.AddWithValue("$day", dayPrefix);
+            using var reader = command.ExecuteReader();
+            decimal usd = 0m;
+            long input = 0;
+            long output = 0;
+            while (reader.Read())
+            {
+                usd += decimal.Parse(reader.GetString(0), CultureInfo.InvariantCulture);
+                if (!reader.IsDBNull(1))
+                {
+                    input += reader.GetInt64(1);
+                }
+                if (!reader.IsDBNull(2))
+                {
+                    output += reader.GetInt64(2);
+                }
+            }
+            return (usd, input, output);
+        }
+    }
 
     private void Exec(string sql, params (string Name, object Value)[] parameters)
     {
@@ -781,6 +880,22 @@ public sealed class StoredAssessment
     public string PromptSha { get; set; } = "";
     public string ModelVersion { get; set; } = "";
     public string DiagnosedUtc { get; set; } = "";
+    public string? FallbackReason { get; set; }
+    public string? EstimatedUsd { get; set; }
+    public long? InputTokens { get; set; }
+    public long? OutputTokens { get; set; }
+}
+
+public sealed class DraftUsageRow
+{
+    public string AtUtc { get; set; } = "";
+    public string TradeId { get; set; } = "";
+    public string Provider { get; set; } = "";
+    public long? InputTokens { get; set; }
+    public long? OutputTokens { get; set; }
+    public string EstimatedUsd { get; set; } = "0";
+    public bool UsageMissing { get; set; }
+    public string? FallbackReason { get; set; }
 }
 
 public class GovernanceEntry

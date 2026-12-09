@@ -7,6 +7,7 @@ data/*.db
 data/*.db-*
 data/*.db-wal
 data/*.db-shm
+src/**/data/
 *.user
 *.suo
 appsettings.Local.json
@@ -14,6 +15,7 @@ appsettings.*.local.json
 .env
 .env.*
 !.env.example
+eval/scorecard/recorded.json
 .vs/
 .idea/
 TestResults/

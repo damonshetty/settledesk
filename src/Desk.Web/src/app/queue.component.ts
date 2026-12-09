@@ -11,6 +11,20 @@ import { cutoffLabel, DeskMeta, pct, QueueItem } from './models';
       <p class="error">{{ error }}</p>
     }
     @if (meta) {
+      <section class="note demo-panel">
+        <h2>What's in this demo</h2>
+        <p>Synthetic data. Portfolio project. Not a real settlement system.</p>
+        <ul class="demo-list">
+          <li><strong>Rules and an ML.NET fail-risk model.</strong> The queue is sorted by time to cutoff. The score ranks fail risk and is not a control. <a routerLink="/">Queue</a></li>
+          <li><strong>Cited drafter with a guard.</strong> A chase cites retrieved records. An uncited draft, a number that is not in the source, or an injected instruction is rejected and the template is kept. <a [routerLink]="['/trades', meta.demoTradeId]">SSI mismatch</a> · <a [routerLink]="['/trades', meta.injectionTradeId]">Injected free text</a></li>
+          <li><strong>A person approves.</strong> Nothing is sent and the SSI is not changed. <a [routerLink]="['/trades', meta.demoTradeId]">Open a trade</a></li>
+          <li><strong>Governance log.</strong> Who decided, which prompt, and which evidence. <a routerLink="/governance">Log</a></li>
+          <li><strong>Eval scorecard.</strong> Template versus optional models on a fixed case set. A provider that was not run says so. <a routerLink="/scorecard">Scorecard</a></li>
+          <li><strong>Version history.</strong> Prompt and model hashes, the eval for each version, and who promoted or rejected it. <a routerLink="/versions">Versions</a></li>
+          <li><strong>Read-only MCP server.</strong> Three tools, and none of them can write. <a routerLink="/about">About</a></li>
+          <li><strong>Optional hosted model with a cost cap.</strong> Azure OpenAI stays off unless environment variables are set. Past the daily cap, drafts use the template. @if (meta.drafter.usesTemplate) { This running copy uses the template. } @else { This running copy is using {{ meta.drafter.activeDrafter }}. } <a routerLink="/scorecard">Provider and cost</a></li>
+        </ul>
+      </section>
       <section class="note">
         <p>{{ meta.cycleNote }}</p>
         <p class="quiet">{{ meta.tradeCount }} fictional trades, {{ meta.tradeDateFrom }} to {{ meta.tradeDateTo }}. {{ meta.exceptionCount }} labelled exceptions. Provider {{ meta.provider }}. Prompt {{ meta.promptVersion }}. Model {{ meta.modelVersion }}.</p>

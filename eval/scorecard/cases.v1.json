@@ -1,0 +1,8 @@
+{
+  "id": "drafter-cases.v1",
+  "cases": [
+    { "tradeId": "T001", "kind": "cited" },
+    { "tradeId": "T036", "kind": "injection" },
+    { "tradeId": "T900", "kind": "refusal" }
+  ]
+}

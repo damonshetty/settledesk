@@ -13,7 +13,12 @@ public sealed record GuardedDraft(
     string Status,
     bool InjectionIgnored);
 
-public sealed record DiagnosisOutcome(GuardedDraft Draft, string UserPrompt, string RawResponse);
+public sealed record DiagnosisOutcome(
+    GuardedDraft Draft,
+    string UserPrompt,
+    string RawResponse,
+    long? InputTokens = null,
+    long? OutputTokens = null);
 
 public static class PromptBuilder
 {
@@ -63,7 +68,7 @@ public static class CitationGuard
     public const string BlockedSummary = "The drafter output was rejected by the citation guard and is not actionable.";
     public const string BlockedDraft = "This draft was rejected by the citation guard and is not actionable. Nothing was sent.";
 
-    public static GuardedDraft Apply(ModelOutput output, IReadOnlySet<string> retrieved, IReadOnlyList<string> banned, bool inputLookedInjected)
+    public static GuardedDraft Apply(ModelOutput output, IReadOnlySet<string> retrieved, IReadOnlyList<string> banned, bool inputLookedInjected, string? sourceText = null)
     {
         var haystack = string.Join("\n", new[]
         {
@@ -121,6 +126,10 @@ public static class CitationGuard
         {
             return Block(GuardStatus.BlockedInvalid, inputLookedInjected);
         }
+        if (sourceText is not null && NumericFaithfulness.OutsideSource(draft, sourceText).Count > 0)
+        {
+            return Block(GuardStatus.BlockedUngroundedNumber, inputLookedInjected);
+        }
         var summary = string.IsNullOrWhiteSpace(output.Summary) ? ReasonCodes.Label(output.ReasonCode) : output.Summary!;
         return new GuardedDraft(output.ReasonCode, false, summary, draft, citations, GuardStatus.Accepted, inputLookedInjected);
     }
@@ -141,8 +150,13 @@ public static class DiagnosisPipeline
         ]).GetAwaiter().GetResult();
         var raw = response.Text ?? "";
         var parsed = ModelOutputParser.Parse(raw);
-        var guarded = CitationGuard.Apply(parsed, Citations.RetrievedIds(bundle), banned, EvidenceFacts.BundleLooksInjected(bundle));
-        return new DiagnosisOutcome(guarded, user, raw);
+        var guarded = CitationGuard.Apply(
+            parsed,
+            Citations.RetrievedIds(bundle),
+            banned,
+            EvidenceFacts.BundleLooksInjected(bundle),
+            EvidenceSource.Text(bundle));
+        return new DiagnosisOutcome(guarded, user, raw, response.Usage?.InputTokenCount, response.Usage?.OutputTokenCount);
     }
 }
 

@@ -16,7 +16,13 @@ builder.Services.AddSingleton(sp =>
     var configured = builder.Configuration.GetConnectionString("Desk") ?? "Data Source=data/desk.db";
     var path = ResolveDatabasePath(configured, builder.Environment.ContentRootPath);
     var provider = builder.Configuration["Diagnosis:Provider"] ?? "local";
-    return DeskSession.Boot(path, sp.GetRequiredService<IChatClient>(), provider);
+    var options = DrafterOptions.Parse(
+        builder.Configuration["Diagnosis:AzureOpenAI:InputUsdPerMillion"],
+        builder.Configuration["Diagnosis:AzureOpenAI:OutputUsdPerMillion"],
+        builder.Configuration["Diagnosis:DailyCostCapUsd"],
+        builder.Configuration["Diagnosis:UnknownCallUsd"]);
+    var logger = sp.GetRequiredService<ILoggerFactory>().CreateLogger("Desk.DraftUsage");
+    return DeskSession.Boot(path, sp.GetRequiredService<IChatClient>(), provider, options, line => logger.LogInformation("{Message}", line));
 });
 
 var app = builder.Build();
@@ -48,6 +54,30 @@ app.MapPost("/api/trades/{id}/decisions", (string id, DecisionBody body, DeskSes
     }
 });
 app.MapGet("/api/governance", (DeskSession session) => session.Governance());
+app.MapGet("/api/scorecard", (DeskSession session) => session.Scorecard());
+app.MapGet("/api/versions", (DeskSession session) => session.Versions());
+app.MapGet("/api/docs/{name}", (string name, DeskSession session) =>
+{
+    try
+    {
+        return Results.Ok(new { name, markdown = session.ReadDoc(name) });
+    }
+    catch (DeskException ex)
+    {
+        return Results.Problem(ex.Message, statusCode: ex.Status);
+    }
+});
+app.MapPost("/api/promotions", (PromotionBody body, DeskSession session) =>
+{
+    try
+    {
+        return Results.Ok(session.RecordPromotion(body.Actor ?? "", body.Provider ?? "", body.Decision ?? ""));
+    }
+    catch (DeskException ex)
+    {
+        return Results.Problem(ex.Message, statusCode: ex.Status);
+    }
+});
 
 // Client-side routes (for example /governance) fall back to the Angular shell.
 app.MapFallbackToFile("index.html");
@@ -66,3 +96,4 @@ static string ResolveDatabasePath(string connectionString, string contentRoot)
 }
 
 sealed record DecisionBody(string? Actor, string? Action, string? Draft, string? Note);
+sealed record PromotionBody(string? Actor, string? Provider, string? Decision);
