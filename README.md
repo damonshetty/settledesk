@@ -8,7 +8,7 @@ Synthetic data. Personal portfolio project. Not a real settlement system.
 
 **Why it matters in finance:** The UK and US moves to T+1 settlement leave operations teams less time to fix failing trades. SettleDesk shows rules, an ML.NET fail-risk model, a grounded drafter and a read-only MCP server working together, with a human gate and an append-only log.
 
-**Live demo:** _coming soon (link to be added once deployed)._
+**Live demo:** <https://ca-settledesk.wonderfultree-debc972e.uksouth.azurecontainerapps.io/> (synthetic data only). It runs on scale-to-zero hosting, so the first load after a quiet spell can take up to about a minute while the app wakes up; after that it is quick. Each wake-up starts again from the seeded demo book, so decisions made by earlier visitors are cleared.
 
 **Built with:** C# / .NET 8, ASP.NET Core minimal APIs, ML.NET, SQLite, Angular. All data is synthetic.
 
