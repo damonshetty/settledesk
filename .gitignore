@@ -20,3 +20,5 @@ TestResults/
 coverage/
 *.log
 npm-debug.log*
+# Angular build copied in for single-container runs
+src/*/wwwroot/

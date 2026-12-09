@@ -10,6 +10,7 @@ services:
     volumes:
       - deskdata:/data
     ports:
+      - "8090:8080"
       - "5080:8080"
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -31,16 +32,6 @@ services:
       - deskdata:/data
     ports:
       - "8082:8080"
-    depends_on:
-      api:
-        condition: service_healthy
-
-  web:
-    build:
-      context: .
-      dockerfile: src/Desk.Web/Dockerfile
-    ports:
-      - "8090:80"
     depends_on:
       api:
         condition: service_healthy

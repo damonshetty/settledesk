@@ -23,6 +23,10 @@ var app = builder.Build();
 app.Services.GetRequiredService<DeskSession>();
 app.UseCors();
 
+// Serve the built Angular app (copied to wwwroot in the container image) from the same origin as the API.
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 app.MapGet("/api/product", (DeskSession session) => new { name = session.ProductName });
 app.MapGet("/api/meta", (DeskSession session) => session.Meta());
@@ -44,6 +48,9 @@ app.MapPost("/api/trades/{id}/decisions", (string id, DecisionBody body, DeskSes
     }
 });
 app.MapGet("/api/governance", (DeskSession session) => session.Governance());
+
+// Client-side routes (for example /governance) fall back to the Angular shell.
+app.MapFallbackToFile("index.html");
 
 app.Run();
 
