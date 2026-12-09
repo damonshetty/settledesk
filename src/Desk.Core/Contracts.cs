@@ -226,4 +226,5 @@ public static class GuardStatus
     public const string BlockedUnknownCitation = "blocked_unknown_citation";
     public const string BlockedInjection = "blocked_injection";
     public const string BlockedInvalid = "blocked_invalid";
+    public const string BlockedUngroundedNumber = "blocked_ungrounded_number";
 }

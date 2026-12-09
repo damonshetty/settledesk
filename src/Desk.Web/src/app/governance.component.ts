@@ -8,7 +8,7 @@ import { GovernanceRow } from './models';
   imports: [RouterLink],
   template: `
     <section class="note">
-      <p>The governance log is append-only. A decision records the person, the prompt version, the model version, and the evidence ids. Updating or deleting a row is rejected by the database.</p>
+      <p>The governance log is append-only. A decision records the person, the prompt version, the model version, and the evidence ids. Updating or deleting a row is rejected by the database. Promotion decisions are here too. <a routerLink="/versions">Versions</a> · <a routerLink="/about">Model card and risk register</a></p>
     </section>
     @if (error) {
       <p class="error">{{ error }}</p>

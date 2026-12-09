@@ -1,0 +1,4 @@
+{
+  "id": "diagnoser.challenger.v0",
+  "note": "Executed only by the deterministic challenger client, which follows this prompt text. No hosted model is called. The scorecard records the measured failure. The row is not promoted."
+}

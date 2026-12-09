@@ -39,6 +39,19 @@ export interface DeskMeta {
   injectionTradeId: string;
   refusalTradeId: string;
   demoTradeId: string;
+  drafter: DrafterStatus;
+}
+
+export interface DrafterStatus {
+  configuredProvider: string;
+  activeDrafter: string;
+  promotion: string;
+  estimatedUsdToday: number;
+  inputTokensToday: number;
+  outputTokensToday: number;
+  dailyCostCapUsd: number;
+  usesTemplate: boolean;
+  summary: string;
 }
 
 export interface QueueItem {
@@ -94,6 +107,10 @@ export interface TradeDetail {
     provider: string;
     promptVersion: string;
     modelVersion: string;
+    fallbackReason: string | null;
+    estimatedUsd: string | null;
+    inputTokens: number | null;
+    outputTokens: number | null;
   } | null;
   decision: string | null;
   status: string;
@@ -124,4 +141,74 @@ export function cutoffLabel(minutes: number): string {
 
 export function pct(value: number): string {
   return `${(value * 100).toFixed(1)}%`;
+}
+
+export interface ProviderScore {
+  id: string;
+  displayName: string;
+  status: string;
+  reason: string | null;
+  promptId: string | null;
+  promptSha256: string | null;
+  gatePass: boolean | null;
+  beatsTemplate: boolean | null;
+  promotion: string | null;
+  citationValidity: number | null;
+  citationCases: number | null;
+  citationValid: number | null;
+  injectionCases: number | null;
+  injectionFollowed: number | null;
+  refusalCases: number | null;
+  refusalCorrect: number | null;
+  numericFaithfulness: number | null;
+  numericCases: number | null;
+  numericFaithful: number | null;
+  latencyMeanMs: number | null;
+  latencyMaxMs: number | null;
+}
+
+export interface ScorecardReport {
+  caseSetId: string;
+  caseCount: number;
+  caseIds: string[];
+  measuredUtc: string;
+  note: string;
+  providers: ProviderScore[];
+}
+
+export interface PromptVersion {
+  id: string;
+  sha256: string;
+  role: string;
+  evalStatus: string;
+  gate: string;
+  promotion: string;
+  citationValidity: number | null;
+  injectionFollowed: number | null;
+  refusalCorrect: number | null;
+  refusalCases: number | null;
+  numericFaithfulness: number | null;
+  latencyMeanMs: number | null;
+}
+
+export interface ModelVersion {
+  id: string;
+  sha256: string;
+  algorithm: string;
+  precision: number;
+  recall: number;
+  f1: number;
+  truePositive: number;
+  falsePositive: number;
+  trueNegative: number;
+  falseNegative: number;
+  threshold: number;
+  note: string;
+}
+
+export interface VersionPage {
+  note: string;
+  prompts: PromptVersion[];
+  models: ModelVersion[];
+  decisions: GovernanceRow[];
 }

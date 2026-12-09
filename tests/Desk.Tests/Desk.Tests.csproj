@@ -26,6 +26,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Desk.Core\Desk.Core.csproj" />
     <ProjectReference Include="..\..\src\Desk.Api\Desk.Api.csproj" />
+    <ProjectReference Include="..\..\src\Desk.Mcp\Desk.Mcp.csproj" />
   </ItemGroup>
 
 </Project>
