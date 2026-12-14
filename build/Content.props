@@ -9,6 +9,7 @@
     <Content Include="$(MSBuildThisFileDirectory)../eval/prompts/diagnoser.challenger.v0.txt" Link="eval/prompts/diagnoser.challenger.v0.txt" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="$(MSBuildThisFileDirectory)../eval/prompts/diagnoser.challenger.v0.json" Link="eval/prompts/diagnoser.challenger.v0.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="$(MSBuildThisFileDirectory)../eval/scorecard/cases.v1.json" Link="eval/scorecard/cases.v1.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(MSBuildThisFileDirectory)../eval/comparison/model-comparison.v1.json" Link="eval/comparison/model-comparison.v1.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="$(MSBuildThisFileDirectory)../docs/MODEL_CARD.md" Link="docs/MODEL_CARD.md" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="$(MSBuildThisFileDirectory)../docs/RISK_REGISTER.md" Link="docs/RISK_REGISTER.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

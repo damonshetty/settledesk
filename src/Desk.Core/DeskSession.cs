@@ -491,6 +491,8 @@ public sealed class DeskSession : IDisposable
 
     public ScorecardReport Scorecard() => _scorecard;
 
+    public EvidenceBundle? ScorecardEvidence(string tradeId) => _db.BuildTradeEvidence(tradeId, includeRunbooks: true);
+
     public VersionPage Versions()
     {
         var template = _scorecard.Providers.Single(row => row.Id == "template");

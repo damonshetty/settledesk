@@ -55,10 +55,13 @@ The live demo has no Azure OpenAI key. Drafts use the template. Hosted models st
 
 ![About](docs/screenshots/about.png)
 
+**Model comparison**
+
+![Model comparison page: template, Azure OpenAI fixture and local-model fixture side by side](docs/screenshots/model-comparison.png)
+
 The name on the screen comes from one place: the `name` field in [`config/product.json`](config/product.json). The current value is SettleDesk. Rename it there.
 
 This is a teaching desk for a fictional T+1 book. It loads made-up trades, confirmations, custodian status messages, and standing settlement instructions. A rule flags why a trade is failing or about to fail. An ML.NET model ranks fail risk. A grounded drafter writes a chase and cites the messages and the runbook it used. A person approves, edits, or rejects. Nothing is sent, and an SSI is never updated by the app.
-
 ## Two-minute demo
 
 Use Docker Desktop with Linux containers. From this directory:
@@ -123,6 +126,22 @@ dotnet test tests/Desk.Tests/Desk.Tests.csproj -c Release --filter "FullyQualifi
 ```
 
 That runs the two scorecard tests. Set `SCORECARD_AZURE=1` or `SCORECARD_OLLAMA=1`, with that provider's variables in the environment, to call the provider for real. Set `SCORECARD_WRITE=1` as well to write `eval/scorecard/recorded.json` (gitignored). The next boot of the workbench shows that recorded run. A file that says a provider ran but omits the measurements is ignored.
+
+## Compare with a hosted model
+
+The **Model comparison** page (`/comparison`, also `GET /api/model-comparison`) scores three options side by side on the same synthetic draft scorecard cases (T001 cited, T036 injection, T900 refusal):
+
+1. the current deterministic drafter (template),
+2. Azure OpenAI (gpt-4.1-mini),
+3. a small local model (llama3.2 via Ollama).
+
+It reports citation validity, faithfulness, correct reason (or correct refusal), injection resistance, mean latency and estimated cost per 1,000 cases, and says which option is promoted and why.
+
+**The two model columns are a synthetic fixture, not a recorded model run.** `eval/comparison/model-comparison.v1.json` was written by hand on 14 December 2026. No model was called. Replies start from the template's own answer, and a few were changed to show failure types. Latency and token counts are illustrative assumptions. The Azure cost uses an assumed list price of US$0.40 per million input tokens and US$1.60 per million output tokens. The template and the local model are shown at US$0.00 of API spend. The page labels all of this.
+
+**Promotion.** A challenger is promoted only if it is no worse than the template on every scored check and strictly better on at least one, and a named person signs off. A tie does not replace the template. Latency and cost are shown but do not decide promotion on their own. This page never changes the served drafter.
+
+**Recorded and live modes.** `?mode=recorded` is the default and replays the fixture. `?mode=live` would call Azure OpenAI only when `COMPARISON_LIVE_AZURE=1` and `Diagnosis:AzureOpenAI:Endpoint`, `Diagnosis:AzureOpenAI:Deployment` and `Diagnosis:AzureOpenAI:ApiKey` are set, and the local model only when `COMPARISON_LIVE_LOCAL=1` and `Diagnosis:Ollama:Endpoint` are set. Otherwise that column falls back to the fixture and says why. Any other mode returns 400. Both switches are unset in CI and in the public demo, so no hosted call is made and nothing is spent.
 
 ## MCP server
 
