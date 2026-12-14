@@ -14,6 +14,7 @@ import { DeskMeta } from './models';
         <nav>
           <a routerLink="/" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: true }">Queue</a>
           <a routerLink="/scorecard" routerLinkActive="on">Scorecard</a>
+          <a routerLink="/comparison" routerLinkActive="on">Model comparison</a>
           <a routerLink="/versions" routerLinkActive="on">Versions</a>
           <a routerLink="/governance" routerLinkActive="on">Governance</a>
           <a routerLink="/about" routerLinkActive="on">About</a>

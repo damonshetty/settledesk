@@ -55,6 +55,19 @@ app.MapPost("/api/trades/{id}/decisions", (string id, DecisionBody body, DeskSes
 });
 app.MapGet("/api/governance", (DeskSession session) => session.Governance());
 app.MapGet("/api/scorecard", (DeskSession session) => session.Scorecard());
+app.MapGet("/api/model-comparison", async (string? mode, DeskSession session, IConfiguration configuration, CancellationToken ct) =>
+{
+    if (mode is not null && mode is not ("recorded" or "live"))
+    {
+        return Results.ValidationProblem(new Dictionary<string, string[]> { ["mode"] = ["Mode must be recorded or live."] });
+    }
+
+    var live = string.Equals(mode, "live", StringComparison.OrdinalIgnoreCase)
+        ? ComparisonLive.FromEnvironment(configuration)
+        : new ComparisonLiveSources();
+    return Results.Ok(await ModelComparison.RunAsync(mode, session.ScorecardEvidence, live, ct));
+});
+
 app.MapGet("/api/versions", (DeskSession session) => session.Versions());
 app.MapGet("/api/docs/{name}", (string name, DeskSession session) =>
 {
